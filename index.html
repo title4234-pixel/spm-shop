@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <title>SPM SHOP - Professional Game Store</title>
+    <script src="https://www.gstatic.com/firebasejs/9.15.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.15.0/firebase-auth-compat.js"></script>
+    
+    <style>
+        :root { --blue: #00d4ff; --red: #ff4b2b; --orange: #ff8c00; }
+        body { 
+            background-image: url('bg.png'); /* ใช้รูปพื้นหลังของคุณ */
+            background-size: cover; background-attachment: fixed;
+            font-family: 'Kanit', sans-serif; color: white; margin: 0;
+        }
+        body::before { content: ""; position: fixed; inset: 0; background: rgba(5, 10, 16, 0.8); z-index: -1; }
+
+        .navbar { display: flex; justify-content: space-between; padding: 20px 50px; background: rgba(0,0,0,0.5); backdrop-filter: blur(10px); }
+        .user-info { display: flex; align-items: center; gap: 15px; }
+        
+        .card { 
+            background: rgba(22, 22, 24, 0.9); border-radius: 15px; border: 1px solid #333;
+            padding: 20px; width: 250px; transition: 0.3s;
+        }
+        .card:hover { transform: translateY(-10px); border-color: var(--blue); }
+        
+        .btn { 
+            padding: 10px 20px; border-radius: 8px; border: none; font-weight: bold; cursor: pointer;
+            transition: 0.3s; text-transform: uppercase;
+        }
+        .btn-login { background: white; color: black; }
+        .btn-buy { background: linear-gradient(45deg, var(--red), var(--orange)); color: white; width: 100%; }
+        
+        .modal { display: none; position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); background: #111; padding: 30px; border-radius: 20px; border: 2px solid var(--blue); z-index: 1000; }
+    </style>
+</head>
+<body>
+
+<nav class="navbar">
+    <div style="font-size: 1.5rem; font-weight: bold;">SPM <span style="color:var(--orange)">SHOP</span></div>
+    <div class="user-info" id="auth-section">
+        <button class="btn btn-login" onclick="login()">Login with Gmail</button>
+    </div>
+</nav>
+
+<div style="text-align:center; padding: 50px;">
+    <h1>ศูนย์รวมไอดีเกมจากเพจของพวกเรา</h1>
+    <div id="user-stats" style="display:none;">
+        <span id="display-name"></span> | ยอดเงิน: <span id="display-balance" style="color:var(--orange)">0</span> ฿
+        <button class="btn" onclick="showTopup()" style="background:var(--blue); margin-left: 20px;">เติมเงิน</button>
+    </div>
+</div>
+
+<div class="container" id="product-list" style="display:flex; flex-wrap:wrap; justify-content:center; gap:20px;"></div>
+
+<div id="success-modal" class="modal">
+    <h2 style="color:lime">ชำระเงินสำเร็จ!</h2>
+    <p>นี่คือไอดีของคุณ:</p>
+    <div id="acc-data" style="background:#000; padding:20px; font-size:1.2rem; color:var(--blue); letter-spacing: 1px;"></div>
+    <button class="btn" onclick="location.reload()" style="margin-top:20px;">ตกลง</button>
+</div>
+
+<script>
+    // --- 1. CONFIG FIREBASE จากหน้าจอของคุณ ---
+    const firebaseConfig = {
+        apiKey: "YOUR_API_KEY",
+        authDomain: "spmshop-79b23.firebaseapp.com",
+        projectId: "spmshop-79b23",
+        // ... ก๊อปปี้จาก Firebase Settings มาใส่ให้ครบ ...
+    };
+    firebase.initializeApp(firebaseConfig);
+
+    let currentUser = null;
+
+    async function login() {
+        const provider = new firebase.auth.GoogleAuthProvider();
+        const result = await firebase.auth().signInWithPopup(provider);
+        const user = result.user;
+
+        // Sync กับ Backend
+        const res = await fetch('/api/sync-user', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({ email: user.email, name: user.displayName })
+        });
+        currentUser = await res.json();
+        updateUI();
+    }
+
+    function updateUI() {
+        if (currentUser) {
+            document.getElementById('auth-section').innerHTML = `<img src="${firebase.auth().currentUser.photoURL}" style="width:40px; border-radius:50%;">`;
+            document.getElementById('user-stats').style.display = 'block';
+            document.getElementById('display-name').innerText = currentUser.name;
+            document.getElementById('display-balance').innerText = currentUser.balance;
+        }
+    }
+
+    async function buy(productId) {
+        if (!currentUser) return alert("กรุณา Login ก่อนซื้อ");
+        const res = await fetch('/api/buy-product', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({ productId, userEmail: currentUser.email })
+        });
+        const data = await res.json();
+        if (res.ok) {
+            document.getElementById('acc-data').innerText = data.account;
+            document.getElementById('success-modal').style.display = 'block';
+        } else {
+            alert(data.message);
+        }
+    }
+
+    // ฟังก์ชันโหลดสินค้าและอื่นๆ ต่อจากนี้...
+</script>
+</body>
+</html>
